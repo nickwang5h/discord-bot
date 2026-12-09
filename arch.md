@@ -55,7 +55,7 @@
 │   ├── knowledge.py           # /recall、/review、知识库同步／清理与每周回看投递
 │   ├── inbox.py               # 收件箱：📥 保存、卡片与 /inbox
 │   ├── daily_reading.py       # 每日英文阅读
-│   ├── models_daily.py        # models.wuhua.app 今日一卡与小题
+│   ├── models_daily.py        # models.wuhua.app 今日一卡：道理、小题、举一反三
 │   ├── weather.py             # 每日天气定时播报与 /weather 查询
 │   ├── health.py              # /health 管理员诊断
 │   └── ...                    # 设置、生活和开发工具

@@ -50,6 +50,52 @@ class ModelsDailyTests(unittest.IsolatedAsyncioTestCase):
         for other in ("日课", "learn.nickwang", "en.wuhua", "fr.wuhua", "英语", "法语"):
             self.assertNotIn(other, embed.description)
 
+    def test_embed_explains_quizzes_and_gives_one_more_case(self):
+        day = sample_day()
+        day["plain"] = "问到能动手改的那一层为止。"
+        day["example"] = {"field": "医疗", "title": "死亡率翻倍的外科医生", "text": "把五年的病例合起来看。"}
+        description = models_daily._build_embed(models_daily._validate_day(day)).description
+        self.assertEqual(
+            description,
+            "出了问题，把每个答案再问一遍为什么。\n\n"
+            "**道理**\n问到能动手改的那一层为止。\n\n"
+            "**考考你**\n药店每周发错两三次药袋。\n**这时最该做什么？**\n\n"
+            "A. 培训全体店员\nB. 查同姓药袋为何难分\nC. 申请加人\n\n"
+            "||答案 B：回到第二层，查同姓药袋为什么难分。||\n\n"
+            "**举一反三 · 医疗：死亡率翻倍的外科医生**\n把五年的病例合起来看。\n\n"
+            "[读整张卡](https://models.wuhua.app/m/five-whys)",
+        )
+
+    def test_embed_without_the_new_fields_keeps_the_short_format(self):
+        expected = (
+            "出了问题，把每个答案再问一遍为什么。\n\n药店每周发错两三次药袋。\n**这时最该做什么？**\n\n"
+            "A. 培训全体店员\nB. 查同姓药袋为何难分\nC. 申请加人\n\n"
+            "||答案 B：回到第二层，查同姓药袋为什么难分。||\n\n[读整张卡](https://models.wuhua.app/m/five-whys)"
+        )
+        for extra in ({}, {"plain": "", "example": None}, {"plain": 3, "example": {"field": "医疗"}}):
+            day = {**sample_day(), **extra}
+            self.assertEqual(models_daily._build_embed(models_daily._validate_day(day)).description, expected)
+
+    def test_long_days_shorten_the_example_first_and_never_cut_the_spoiler(self):
+        spoiler = "||答案 B：回到第二层，查同姓药袋为什么难分。||"
+        day = sample_day()
+        day["plain"] = "道" * 1500
+        day["example"] = {"field": "渔业", "title": "渔获", "text": "例" * 5000}
+        description = models_daily._build_embed(day).description
+        self.assertLessEqual(len(description), 4096)
+        self.assertIn("道" * 1500, description)
+        self.assertIn("**举一反三 · 渔业：渔获**\n例例", description)
+        self.assertIn("例…\n\n[读整张卡](https://models.wuhua.app/m/five-whys)", description)
+        self.assertIn(spoiler, description)
+
+        day["plain"] = "道" * 5000
+        description = models_daily._build_embed(day).description
+        self.assertLessEqual(len(description), 4096)
+        self.assertNotIn("举一反三", description)
+        self.assertIn("道…", description)
+        self.assertIn(spoiler, description)
+        self.assertTrue(description.endswith("[读整张卡](https://models.wuhua.app/m/five-whys)"))
+
     def test_rejects_malformed_days(self):
         day = sample_day()
         day["question"]["options"][0]["correct"] = True

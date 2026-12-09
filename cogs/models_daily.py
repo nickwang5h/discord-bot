@@ -1,4 +1,4 @@
-"""今日思维模型：每天把 models.wuhua.app 的「今日一卡」和一道小题推到 Discord。
+"""今日思维模型：每天把 models.wuhua.app 的「今日一卡」推到 Discord：一句话、道理、一道小题和一个别处的例子（举一反三）。
 
 只推模型卡本身，不带其他练习的链接。卡片取自站点的 /today.json?date=<UTC 日期>，与 Telegram 推送、/today 页面和每日邮件是同一张。
 不调用模型；投递按 UTC 日期记账，同一天只自动推送一次。
@@ -26,6 +26,7 @@ SITE = "https://models.wuhua.app"
 USER_AGENT = "discord-bot-models-daily/1 (+https://models.wuhua.app)"
 KEYS = "ABCD"
 SENT_HISTORY_DAYS = 60
+DESCRIPTION_LIMIT = 4096  # Discord embed description 上限
 
 _sent_store = JsonStore(STATE_ROOT / "data/models_daily.json", dict)
 
@@ -35,7 +36,10 @@ def _utc_today() -> datetime.date:
 
 
 def _validate_day(day: Any) -> dict[str, Any]:
-    """只接受字段齐全、恰好一个正确选项的 /today.json 回答。"""
+    """只接受字段齐全、恰好一个正确选项的 /today.json 回答。
+
+    plain 和 example 是站点后来加的，可有可无：缺少或格式不对时，推送退回不带它们的短格式。
+    """
     if not isinstance(day, dict):
         raise ValueError("today.json 不是对象")
     for key in ("id", "name", "one_line", "url"):
@@ -56,26 +60,74 @@ def _validate_day(day: Any) -> dict[str, Any]:
     return day
 
 
-def _build_embed(day: dict[str, Any]) -> discord.Embed:
+def _text(value: Any) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _example(day: dict[str, Any]) -> dict[str, str] | None:
+    """当天的例子（/today.json 的 example）；旧站点没有这个字段，或字段不全时返回 None。"""
+    example = day.get("example")
+    if not isinstance(example, dict):
+        return None
+    picked = {key: _text(example.get(key)) for key in ("field", "title", "text")}
+    return picked if all(picked.values()) else None
+
+
+def _clip(text: str, room: int) -> str:
+    return text if len(text) <= room else text[: max(0, room - 1)].rstrip() + "…"
+
+
+def _description(day: dict[str, Any]) -> str:
+    """讲道理、考一题、举一反三。站点还没有 plain/example 时退回原来的短格式。
+
+    超过 Discord 的 4096 字上限时先缩短例子，例子放不下就去掉，再缩短道理；答案的剧透块从不截断。
+    """
     question = day["question"]
     options = question["options"]
     right = next(index for index, option in enumerate(options) if option["correct"])
     answer = question.get("explain") or options[right].get("feedback") or ""
     listed = "\n".join(f"{KEYS[index]}. {option['text']}" for index, option in enumerate(options))
-    parts = [
-        day["one_line"],
-        f"{question.get('stem', '')}\n**{question.get('question', '')}**".strip(),
-        listed,
-        f"||答案 {KEYS[right]}：{answer}||",
-        f"[读整张卡]({day['url']})",
-    ]
+    ask = f"{question.get('stem', '')}\n**{question.get('question', '')}**".strip()
+    spoiler = f"||答案 {KEYS[right]}：{answer}||"
+    link = f"[读整张卡]({day['url']})"
+    plain = _text(day.get("plain"))
+    example = _example(day)
+    if not plain and not example:
+        parts = [day["one_line"], ask, listed, spoiler, link]
+        return "\n\n".join(part for part in parts if part)[:DESCRIPTION_LIMIT]
+
+    def join(why: str, case: str) -> str:
+        parts = [
+            day["one_line"],
+            f"**道理**\n{why}" if why else "",
+            "\n\n".join(part for part in ("**考考你**\n" + ask, listed, spoiler) if part),
+            case,
+            link,
+        ]
+        return "\n\n".join(part for part in parts if part)
+
+    label = f"**举一反三 · {example['field']}：{example['title']}**\n" if example else ""
+    case = label + example["text"] if example else ""
+    text = join(plain, case)
+    if len(text) > DESCRIPTION_LIMIT and example:
+        room = DESCRIPTION_LIMIT - len(join(plain, label)) - 1
+        case = label + _clip(example["text"], room) if room >= 40 else ""
+        text = join(plain, case)
+    if len(text) > DESCRIPTION_LIMIT and plain:
+        room = DESCRIPTION_LIMIT - len(join("", case)) - len("**道理**\n\n\n")
+        text = join(_clip(plain, room), case) if room >= 40 else join("", case)
+    # 题目本身已超长时才会走到这里；按旧行为截断。
+    return text[:DESCRIPTION_LIMIT]
+
+
+def _build_embed(day: dict[str, Any]) -> discord.Embed:
     title = f"🧠 今日模型：{day['name']}"
     if day.get("en"):
         title += f"（{day['en']}）"
     embed = discord.Embed(
         title=title[:256],
         url=day["url"],
-        description="\n\n".join(part for part in parts if part)[:4096],
+        description=_description(day),
         color=discord.Color.teal(),
     )
     embed.set_footer(text=f"models.wuhua.app · {day.get('date', '')}".rstrip(" ·"))
