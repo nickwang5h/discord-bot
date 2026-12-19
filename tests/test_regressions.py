@@ -114,7 +114,7 @@ class AIClientFallbackTests(unittest.IsolatedAsyncioTestCase):
         # OpenRouter's catalogue (2026-12-18) lists response_format for the first two only.
         self.assertEqual([spec.supports_json for spec in ai_client.OPENROUTER_MODELS], [True, True, False, False])
         self.assertFalse(any(spec.model_id.startswith("google/") for spec in ai_client.OPENROUTER_MODELS))
-        self.assertEqual(ai_client.DEFAULT_GEMINI_MODEL, "gemini-3.6-flash")
+        self.assertEqual(ai_client.DEFAULT_GEMINI_MODEL, "gemini-helium")
 
     async def test_basic_generation_prefers_qwen_provider_over_gemini(self):
         gemini = AsyncMock(side_effect=AssertionError("Gemini should not be called"))

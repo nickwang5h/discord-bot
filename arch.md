@@ -169,7 +169,7 @@ GLM-4.5-Flash 已于 2026-01-30 下线并自动路由到 GLM-4.7-Flash（与 4.7
 
 Qwen 3.6 在本项目中使用非思考模式，并要求 Groq 只返回最终答案；GPT-OSS 采用 low reasoning；智谱 GLM-4.7 Flash 关闭 thinking（GLM-4-Flash 不是思考模型，同一参数不影响它）。这些设置避免基础分类和摘要的推理过程占满 completion token 预算。Groq 已公告 `llama-3.3-70b-versatile` 将于 2026-08-16 下线，因此不再把它列为候选。OpenAI-compatible 接口若返回 `finish_reason=length`，会将该候选视为失败并切换到下一个模型，不会把不完整正文交给 Discord 或 JSON 解析器。
 
-Gemini Search 和最后兜底固定使用稳定版 `gemini-3.6-flash`。该模型于 2026-07-21 GA；相较 3.5 Flash，官方定位是更强的复杂任务表现、更少的 token/轮次和更低价格。它不参与普通任务的首选链路。
+Gemini Search 和最后兜底默认使用稳定版 `gemini-helium`（2026-12-18 起；此前为 `gemini-3.6-flash`）。Helium 是 2026-12 的稳定模型，免费档可用（付费价每百万 token 输入 $1.50／输出 $7.50）；当日探测中它 1.5–3 秒答出 JSON 与普通文本，而 3.6／3.8 Flash 返回 503“high demand”或超时。免费档下所有模型的 Google Search grounding 都返回 429，所以 Gemini Search 需要付费 key（Google AI Pro 每月 $10 Cloud 额度需开 Prepay 账单才能用于 API）。运行时模型优先读 state `settings.json` 的 `GEMINI_MODEL`（`/set_model` 写入），其次环境变量，最后代码默认值。它不参与普通任务的首选链路。
 
 ### 4.2.1 个人路由：Claude Opus 5.5
 

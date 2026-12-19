@@ -18,7 +18,10 @@ from core.claude_budget import estimate_input_tokens
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-3.6-flash"
+# Gemini Helium (stable, December 2026) is on the free tier. On 2026-12-18 it answered JSON and
+# text in 1.5–3 s while 3.6 and 3.8 Flash returned 503 "high demand" or timed out. Google Search
+# grounding returns 429 on the free tier for every model, so Gemini Search needs a paid key.
+DEFAULT_GEMINI_MODEL = "gemini-helium"
 GROQ_MODELS = [
     ModelSpec(
         "qwen/qwen3.8-27b",

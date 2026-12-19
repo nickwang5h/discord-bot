@@ -55,7 +55,7 @@ class SettingsCog(commands.Cog):
         settings.set_setting("TEST_NEWS_CHANNEL_ID", str(channel.id))
         await interaction.followup.send(f"✅ 已将视野拾遗推送频道设置为 {channel.mention}", ephemeral=True)
 
-    @app_commands.command(name="set_model", description="[管理员] 设置全局 AI 模型 (例如 gemini-3.5-flash)（仅所有者）")
+    @app_commands.command(name="set_model", description="[管理员] 设置全局 Gemini 模型 (例如 gemini-helium)（仅所有者）")
     @app_commands.default_permissions(administrator=True)
     async def set_model(self, interaction: discord.Interaction, model_name: str):
         if not await self._owner_only(interaction):
@@ -139,7 +139,7 @@ class SettingsCog(commands.Cog):
 
         cities = current.get("WEATHER_CITIES", ["Ottawa", "Sudbury"])
         cities_str = ", ".join(str(c) for c in cities) if isinstance(cities, list) else str(cities)
-        model = current.get("GEMINI_MODEL", "gemini-3.6-flash")
+        model = current.get("GEMINI_MODEL", ai_client.DEFAULT_GEMINI_MODEL)
 
         weather_cid = current.get("WEATHER_CHANNEL_ID")
         if weather_cid:
