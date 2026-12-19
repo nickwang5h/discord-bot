@@ -1,7 +1,9 @@
 import asyncio
 import datetime
+import html
 import logging
 import random
+import re
 
 import discord
 from discord import app_commands
@@ -13,6 +15,18 @@ from core.feeds import FeedSource, fetch_feed
 from core.jobs import RetryPolicy, retry_async
 from core.storage import JsonStore
 from core.utils import create_ai_embed
+
+# pa.tedcdn.com/talks/rss now redirects here; the feed lists every episode (~9 MB), newest first.
+TED_FEED_URL = "https://feeds.acast.com/public/shows/67587e77c705e441797aff96"
+TED_FEED_HEAD_BYTES = 512 * 1024
+
+
+def _ted_summary(raw: str) -> str:
+    """Episode description as plain text, without Acast's hosting/privacy trailer."""
+    text = re.split(r"<hr\b", raw or "", maxsplit=1, flags=re.IGNORECASE)[0]
+    text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+    return re.sub(r"\s+", " ", text).strip()
+
 
 logger = logging.getLogger(__name__)
 
@@ -214,9 +228,8 @@ class DailyReading(commands.Cog):
 
     async def generate_ted_reading(self) -> str:
         try:
-            url = "https://pa.tedcdn.com/talks/rss"
             items = await fetch_feed(
-                FeedSource("Reading", url, "TED"),
+                FeedSource("Reading", TED_FEED_URL, "TED", head_bytes=TED_FEED_HEAD_BYTES),
                 max_age_seconds=None,
                 max_items=20,
             )
@@ -226,8 +239,8 @@ class DailyReading(commands.Cog):
 
             entry = random.choice(items)
             title = entry.title or "Unknown TED Talk"
-            link = entry.url or url
-            summary = entry.summary
+            link = entry.url or TED_FEED_URL
+            summary = _ted_summary(entry.summary)
             raw_text = f"Title: {title}\nLink: {link}\nSummary: {summary}"
 
             system_prompt = (

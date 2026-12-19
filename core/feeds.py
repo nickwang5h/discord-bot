@@ -25,6 +25,9 @@ class FeedSource:
     # owner-typed address must resolve to a public host (RSSHub is the deployment's own).
     follow_redirects: bool = True
     public_host_only: bool = False
+    # Archive feeds that list every episode newest first (TED moved to Acast in 2026, ~9 MB)
+    # read only this many leading bytes; feedparser keeps the complete entries of the cut XML.
+    head_bytes: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,9 +106,12 @@ async def fetch_feed(
             if not source.follow_redirects and 300 <= response.status < 400:
                 raise RuntimeError(f"HTTP {response.status}：个人信源不跟随重定向")
             response.raise_for_status()
-            content = await read_capped(response, MAX_FEED_BYTES)
-            if len(content) > MAX_FEED_BYTES:
-                raise RuntimeError("RSS 内容超过 5 MB 限制")
+            if source.head_bytes is not None:
+                content = await read_capped(response, min(source.head_bytes, MAX_FEED_BYTES))
+            else:
+                content = await read_capped(response, MAX_FEED_BYTES)
+                if len(content) > MAX_FEED_BYTES:
+                    raise RuntimeError("RSS 内容超过 5 MB 限制")
         return await asyncio.to_thread(
             _parse_feed,
             content,

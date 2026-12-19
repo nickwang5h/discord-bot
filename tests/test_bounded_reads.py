@@ -71,6 +71,16 @@ class CallSiteTests(TwoBatchServer):
         with patch.object(feeds, "MAX_FEED_BYTES", len(RSS) - 10), self.assertRaisesRegex(RuntimeError, "超过"):
             await feeds.fetch_feed(source, max_age_seconds=None, max_items=10)
 
+    async def test_head_bytes_parses_the_leading_items_of_an_oversized_feed(self):
+        # A newest-first archive feed over the cap: only its head is read, and the complete
+        # items in it are kept instead of failing the whole fetch.
+        url = self.serve("/rss", RSS, "application/rss+xml")
+        source = feeds.FeedSource("Reading", url, "TED", head_bytes=len(RSS) // 2)
+        with patch.object(feeds, "MAX_FEED_BYTES", len(RSS) - 10):
+            items = await feeds.fetch_feed(source, max_age_seconds=None, max_items=10)
+        self.assertTrue(1 <= len(items) < 6)
+        self.assertEqual(items[0].url, "https://example.com/0")
+
     async def test_public_html_reads_the_whole_page(self):
         url = self.serve("/page", HTML, "text/html; charset=utf-8")
         with patch.object(web_fetcher, "_validate_public_url", AsyncMock()):
