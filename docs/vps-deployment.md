@@ -133,7 +133,7 @@ git status --short --branch
 ./scripts/vps.sh rollback 345cb9583f4e
 ```
 
-回滚同时切换 Bot 与同标签视频 sidecar，不覆盖 Discord state、Info Curator 字幕/总结 artifacts 或任何私密环境文件；引入 sidecar 前的 Bot-only 镜像仍可回滚，但该旧版本使用旧 B站路径。不要运行全局 `docker system prune`，否则可能删除回滚镜像。
+回滚同时切换 Bot 与同标签视频 sidecar，不覆盖 Discord state、Info Curator 字幕/总结 artifacts 或任何私密环境文件；引入 sidecar 前的 Bot-only 镜像仍可回滚，但该旧版本使用旧 B站路径。不要运行全局 `docker system prune`，否则可能删除回滚镜像。部署成功后脚本只清理 `discord-bot` 与 `discord-video-summary` 两个仓库的旧标签：保留当前版本在内最新 5 个（`DISCORD_BOT_KEEP_RELEASES` 可调 1–99），并清掉 7 天前的构建缓存；清理失败不影响已上线的版本。
 
 ## 7. 故障处理
 

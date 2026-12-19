@@ -55,7 +55,7 @@ fi
 
 target_file=${DISCORD_BOT_TARGET_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/discord-bot/vps-target}
 if [[ -z "$ssh_target" && -f "$target_file" ]]; then
-    mode=$(stat -c '%a' "$target_file")
+    mode=$(stat -c '%a' "$target_file" 2>/dev/null || stat -f '%Lp' "$target_file")
     if (( (8#$mode & 8#077) != 0 )); then
         echo "$target_file must not be accessible by group or other users." >&2
         exit 1

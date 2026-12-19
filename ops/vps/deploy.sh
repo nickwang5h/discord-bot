@@ -188,3 +188,22 @@ trap - EXIT
 
 echo "Discord Bot composite release $release is running and Gateway-ready."
 docker compose --env-file "$deploy_env" -f "$compose_file" ps
+
+# Keep the newest release tags of each image for rollback; drop older tags and stale build
+# cache. Only these two repositories are touched, never a global prune. Failures do not
+# undo a release that is already running.
+keep_releases=${DISCORD_BOT_KEEP_RELEASES:-5}
+if [[ $keep_releases =~ ^[1-9][0-9]?$ ]]; then
+    for repository in discord-bot discord-video-summary; do
+        # `docker image ls` lists newest first.
+        docker image ls "$repository" --format '{{.Tag}}' \
+            | grep -E '^[0-9a-f]{7,40}$' \
+            | grep -vx "$release" \
+            | tail -n +"$keep_releases" \
+            | while IFS= read -r old_tag; do
+                docker image rm "$repository:$old_tag" >/dev/null 2>&1 \
+                    && echo "Removed old image $repository:$old_tag" || true
+            done
+    done
+    docker builder prune --force --filter until=168h >/dev/null 2>&1 || true
+fi
