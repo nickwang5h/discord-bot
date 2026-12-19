@@ -27,10 +27,12 @@ DISCOVERY = (
     FeedSource('AI', 'https://openai.com/blog/rss.xml', 'OpenAI'),
 )
 # Trade press for the power-projects topic; mass media rarely carry project milestones.
-# All four answered with dated items and summaries on 2026-11-22.
+# All four answered with dated items and summaries on 2026-11-22. POWER Magazine's host has
+# refused the bot's aiohttp client with 403 since 2026-12 (curl still passes), so Daily Energy
+# Insider (US grid/utility news, ~900-character summaries) took its place on 2026-12-18.
 POWER = (
     FeedSource('Power', 'https://www.utilitydive.com/feeds/news/', 'Utility Dive'),
-    FeedSource('Power', 'https://www.powermag.com/feed/', 'POWER Magazine'),
+    FeedSource('Power', 'https://dailyenergyinsider.com/feed/', 'Daily Energy Insider'),
     FeedSource('Power', 'https://www.power-eng.com/feed/', 'Power Engineering'),
     FeedSource('Power', 'https://www.ebmag.com/feed/', 'Electrical Business'),
 )

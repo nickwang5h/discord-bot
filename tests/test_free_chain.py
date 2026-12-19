@@ -386,9 +386,11 @@ class PowerLeniencyTests(unittest.TestCase):
         self.assertIn('原文未提供', self.topic.render(selected, '午后', 'Test')[0].description)
 
     def test_core_and_quoted_fields_stay_strict_and_overflow_is_cut(self):
+        # An unquoted value drops that item (logged); a missing core key still voids the batch.
         for update in [{'project': None}, {'actor': 'Imaginary buyer'}, {'new_fact': 'invented'}]:
-            with self.subTest(update=update), self.assertRaises(ValueError):
-                self.topic.validate(json.dumps({'items': [{**self.item, **update}]}), self.candidates, self.sub, [])
+            with self.subTest(update=update), self.assertLogs('core.news.topics.power_projects', 'WARNING'):
+                self.assertEqual(self.topic.validate(json.dumps({'items': [{**self.item, **update}]}),
+                                                     self.candidates, self.sub, []), [])
         missing = {k: v for k, v in self.item.items() if k != 'stage_quote'}
         with self.assertRaisesRegex(ValueError, '字段无效'):
             self.topic.validate(json.dumps({'items': [missing]}), self.candidates, self.sub, [])

@@ -1,5 +1,6 @@
 """Evidence-first power project updates, not a search for installed-base buyers."""
 import datetime
+import logging
 import re
 
 import discord
@@ -13,6 +14,8 @@ from core.news.models import (
     public_history,
 )
 from core.utils import create_ai_embed
+
+logger = logging.getLogger(__name__)
 
 # Trade press names the state or province, rarely the country. Georgia is left out (also a
 # country); the two-letter postal codes are too ambiguous to count as evidence.
@@ -121,44 +124,14 @@ class PowerProjectsTopic:
             if not isinstance(identity, str) or identity not in by_id or identity in seen:
                 raise ValueError('电力候选引用无效')
             candidate = by_id[identity]
-            evidence = f"{candidate['title']}\n{candidate['content']}"
-            for key, limit in [('title', 40), ('summary', 160)]:
-                value = item[key]
-                if (not isinstance(value, str) or not value.strip() or len(value) > limit
-                        or not re.search(r'[\u4e00-\u9fff]', value) or re.search(r'https?://|[<>]', value, re.IGNORECASE)):
-                    raise ValueError('电力中文展示字段无效')
-            for key in ('project', 'actor', 'location', 'equipment', 'country_quote', 'stage_quote', 'event_date', 'new_fact'):
-                value = item[key]
-                if value is None and key in OPTIONAL_FIELDS:
-                    continue
-                if (not isinstance(value, str) or not value.strip() or len(value) > 240 or value not in evidence
-                        or re.search(r'https?://|[<>]', value, re.IGNORECASE)):
-                    raise ValueError('电力字段缺乏逐字原文依据')
-            country, stage = item['country'], item['stage']
-            if (not isinstance(country, str) or country not in subscription.params.get('countries', ['US', 'CA'])
-                    or not re.search(COUNTRIES[country], item['country_quote'], re.IGNORECASE)):
-                raise ValueError('电力地区依据不匹配')
-            if not isinstance(stage, str) or stage not in STAGES or not re.search(STAGES[stage], item['stage_quote'], re.IGNORECASE):
-                raise ValueError('电力阶段依据不匹配')
-            if (item['stage_quote'] not in item['new_fact'] or item['project'] not in item['new_fact']
-                    or len(item['project']) < 3
-                    or item['project'] in {item['actor'], item['location'], item['country_quote']}
-                    or re.search(r'\b(?:not|never|no|cancelled|canceled|previously|last year)\b', item['new_fact'], re.IGNORECASE)):
-                raise ValueError('电力阶段或新增事实证据不明确')
-            # Conservative: mixed tender/award reports cannot become an open opportunity.
-            if stage == 'procurement' and re.search(STAGES['awarded'], evidence, re.IGNORECASE):
-                raise ValueError('已授标报道不能标为待采购')
-            if item['event_date'] is not None:
-                try:
-                    event = datetime.date.fromisoformat(item['event_date'])
-                except ValueError as error:
-                    raise ValueError('电力事件日期无效') from error
-                publication = datetime.date.fromisoformat(candidate['published_at'][:10])
-                if not 0 <= (publication - event).days <= 7:
-                    raise ValueError('电力事件不是有依据的近期进展')
-            previous_urls = {h.get('url') for h in history}
-            if candidate['url'] in previous_urls and not item['summary'].startswith('新进展：'):
-                raise ValueError('同链接缺少明确新进展')
+            # One unsupported item is dropped, not the whole edition (2026-12: six of nine
+            # noon runs failed on a single quote); the checks themselves are unchanged.
+            try:
+                self._check_item(item, candidate, subscription, history)
+            except ValueError as error:
+                logger.warning('电力条目 %s 未通过原文依据检查，已丢弃: %s', identity, error)
+                seen.add(identity)
+                continue
             result = {**candidate, **item}
             delivery_key = self.identity(result)
             if delivery_key not in identities:
@@ -166,6 +139,47 @@ class PowerProjectsTopic:
                 identities.add(delivery_key)
             seen.add(identity)
         return selected
+
+    @staticmethod
+    def _check_item(item, candidate, subscription, history):
+        evidence = f"{candidate['title']}\n{candidate['content']}"
+        for key, limit in [('title', 40), ('summary', 160)]:
+            value = item[key]
+            if (not isinstance(value, str) or not value.strip() or len(value) > limit
+                    or not re.search(r'[\u4e00-\u9fff]', value) or re.search(r'https?://|[<>]', value, re.IGNORECASE)):
+                raise ValueError('电力中文展示字段无效')
+        for key in ('project', 'actor', 'location', 'equipment', 'country_quote', 'stage_quote', 'event_date', 'new_fact'):
+            value = item[key]
+            if value is None and key in OPTIONAL_FIELDS:
+                continue
+            if (not isinstance(value, str) or not value.strip() or len(value) > 240 or value not in evidence
+                    or re.search(r'https?://|[<>]', value, re.IGNORECASE)):
+                raise ValueError('电力字段缺乏逐字原文依据')
+        country, stage = item['country'], item['stage']
+        if (not isinstance(country, str) or country not in subscription.params.get('countries', ['US', 'CA'])
+                or not re.search(COUNTRIES[country], item['country_quote'], re.IGNORECASE)):
+            raise ValueError('电力地区依据不匹配')
+        if not isinstance(stage, str) or stage not in STAGES or not re.search(STAGES[stage], item['stage_quote'], re.IGNORECASE):
+            raise ValueError('电力阶段依据不匹配')
+        if (item['stage_quote'] not in item['new_fact'] or item['project'] not in item['new_fact']
+                or len(item['project']) < 3
+                or item['project'] in {item['actor'], item['location'], item['country_quote']}
+                or re.search(r'\b(?:not|never|no|cancelled|canceled|previously|last year)\b', item['new_fact'], re.IGNORECASE)):
+            raise ValueError('电力阶段或新增事实证据不明确')
+        # Conservative: mixed tender/award reports cannot become an open opportunity.
+        if stage == 'procurement' and re.search(STAGES['awarded'], evidence, re.IGNORECASE):
+            raise ValueError('已授标报道不能标为待采购')
+        if item['event_date'] is not None:
+            try:
+                event = datetime.date.fromisoformat(item['event_date'])
+            except ValueError as error:
+                raise ValueError('电力事件日期无效') from error
+            publication = datetime.date.fromisoformat(candidate['published_at'][:10])
+            if not 0 <= (publication - event).days <= 7:
+                raise ValueError('电力事件不是有依据的近期进展')
+        previous_urls = {h.get('url') for h in history}
+        if candidate['url'] in previous_urls and not item['summary'].startswith('新进展：'):
+            raise ValueError('同链接缺少明确新进展')
 
     def identity(self, item):
         # No URL/rule version: a second outlet reporting the same milestone is not news.

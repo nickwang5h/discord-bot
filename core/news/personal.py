@@ -29,8 +29,8 @@ _PATH_RE = re.compile(r'/[A-Za-z0-9_\-./:@%+~,=]{1,199}')
 
 # What the bot reads when the owner has never edited the list. Twitter accounts and
 # Telegram channels need names only the owner can supply; see docs/news.md.
+# Ottawa Citizen left on 2026-12-18: its /feed now redirects to the home page.
 DEFAULT_SOURCES = [
-    {'name': 'Ottawa Citizen', 'category': 'Ottawa', 'url': 'https://ottawacitizen.com/feed'},
     {'name': 'CBC Ottawa', 'category': 'Ottawa', 'url': 'https://www.cbc.ca/webfeed/rss/rss-canada-ottawa'},
     {'name': 'CityNews Ottawa', 'category': 'Ottawa', 'url': 'https://ottawa.citynews.ca/feed/'},
     {'name': 'Sudbury.com', 'category': 'Sudbury', 'url': 'https://www.sudbury.com/rss'},

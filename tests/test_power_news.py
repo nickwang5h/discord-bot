@@ -16,6 +16,8 @@ from core.news.pipeline import NewsPipeline
 from core.news.store import NewsStore
 from core.news.topics.power_projects import PowerProjectsTopic
 
+LOGGER = 'core.news.topics.power_projects'
+
 
 def power_article(url='https://example.com/project', text=None):
     date = datetime.datetime.now(datetime.UTC).date().isoformat()
@@ -60,15 +62,37 @@ class PowerTopicTests(unittest.TestCase):
         for update in [{'country': 'US'}, {'project': 'Invented project'}, {'actor': 'Imaginary buyer'},
                        {'equipment': 'GIS switchgear'}, {'new_fact': 'New open procurement'},
                        {'stage': 'procurement'}, {'event_date': '2020-01-01'}, {'country': []}]:
-            with self.subTest(update=update), self.assertRaises(ValueError):
-                self.validate(**update)
+            with self.subTest(update=update), self.assertLogs(LOGGER, 'WARNING'):
+                self.assertEqual(self.validate(**update), [])
+
+    def test_one_unsupported_item_is_dropped_and_the_rest_still_delivered(self):
+        date = datetime.datetime.now(datetime.UTC).date().isoformat()
+        second = power_article(url='https://example.com/second',
+                               text=f'Canada: South Grid approved the Birch Project substation in Sudbury on {date}.')
+        prepared = self.topic.prepare([power_article(), second], sub(), [], '午后')
+        good = json.loads(payload())['items'][0]
+        bad = {**good, 'id': 'P02', 'project': 'Invented project'}
+        with self.assertLogs(LOGGER, 'WARNING') as logs:
+            selected = self.topic.validate(json.dumps({'items': [bad, good]}, ensure_ascii=False),
+                                           prepared.candidates, sub(), [])
+        self.assertEqual([item['id'] for item in selected], ['P01'])
+        self.assertIn('缺乏逐字原文依据', logs.output[0])
+
+    def test_invalid_or_repeated_ids_still_fail_the_whole_batch(self):
+        good = json.loads(payload())['items'][0]
+        for items in ([{**good, 'id': 'P99'}], [good, good]):
+            with self.subTest(items=len(items)), self.assertRaisesRegex(ValueError, '候选引用无效'):
+                self.topic.validate(json.dumps({'items': items}, ensure_ascii=False),
+                                    self.prepared.candidates, sub(), [])
 
     def test_awarded_cannot_be_promoted_to_open_procurement(self):
         text = 'Canada: North Grid awarded the tender for Maple Project in Ottawa. Equipment: transformers.'
         candidates = self.topic.prepare([power_article(text=text)], sub(), [], '午后').candidates
-        with self.assertRaisesRegex(ValueError, '已授标'):
-            self.topic.validate(payload(stage='procurement', stage_quote='tender', event_date=None,
+        with self.assertLogs(LOGGER, 'WARNING') as logs:
+            dropped = self.topic.validate(payload(stage='procurement', stage_quote='tender', event_date=None,
                 new_fact='North Grid awarded the tender for Maple Project in Ottawa.'), candidates, sub(), [])
+        self.assertEqual(dropped, [])
+        self.assertIn('已授标', logs.output[0])
         selected = self.topic.validate(payload(stage='awarded', stage_quote='awarded', event_date=None,
                 new_fact='North Grid awarded the tender for Maple Project in Ottawa.'), candidates, sub(), [])
         self.assertEqual(selected[0]['stage'], 'awarded')
