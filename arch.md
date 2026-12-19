@@ -156,12 +156,13 @@ Qwen 网页检索与 Gemini 原生搜索互不自动切换：两个抓取源都�
 OpenRouter 当前内置节点：
 
 1. `nvidia/nemotron-3.5-super-vl:free`
-2. `baidu/ernie-5.5-flash-preview:free`
+2. `z-ai/glm-5.3:free`
 3. `nvidia/nemotron-3-ultra-550b-a55b:free`（仅普通文本）
 4. `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`（仅普通文本）
 
 模型目录在 2026-11-22 对照 OpenRouter 公开模型 API 更新：原首选 `nvidia/nemotron-3-super-120b-a12b:free`
-已下架，Nano 不再声明 `response_format`；Groq（Qwen 3.8、GPT-OSS 120b/20b）与智谱（GLM-4.7/4.5 Flash）
+已下架，Nano 不再声明 `response_format`；2026-12-18 再次对照：`baidu/ernie-5.5-flash-preview:free` 不再免费（HTTP 404），
+由声明 `response_format` 的 `z-ai/glm-5.3:free` 替代（OpenRouter 免费 GLM 与智谱直连 GLM-4.x Flash 额度互不相干）；Groq（Qwen 3.8、GPT-OSS 120b/20b）与智谱（GLM-4.7/4.5 Flash）
 同日对照官方文档仍在列。`scripts/healthcheck.py --live` 会重新验证列表，避免长期依赖文档中的静态状态。OpenRouter 列表不含 Google 节点；JSON mode 会跳过不支持 `response_format` 的 Ultra 和 Nano。
 
 Qwen 3.6 在本项目中使用非思考模式，并要求 Groq 只返回最终答案；GPT-OSS 采用 low reasoning；智谱 GLM-4.7/4.5 Flash 都关闭 thinking。这些设置避免基础分类和摘要的推理过程占满 completion token 预算。Groq 已公告 `llama-3.3-70b-versatile` 将于 2026-08-16 下线，因此不再把它列为候选。OpenAI-compatible 接口若返回 `finish_reason=length`，会将该候选视为失败并切换到下一个模型，不会把不完整正文交给 Discord 或 JSON 解析器。
@@ -176,8 +177,8 @@ Gemini Search 和最后兜底固定使用稳定版 `gemini-3.6-flash`。该模�
 且预算允许时，才先调用官方 `anthropic` SDK 的 `AsyncAnthropic`（`claude-opus-5-5`，
 `max_retries=0`，超时 90 秒，非流式）；任何失败都在同一次调用内继续走上面的免费链，
 调用方无感。因此走个人路由的调用方，外层超时要容得下 Claude 超时后再走完整条免费链：
-`ai_client.PERSONAL_CHAIN_TIMEOUT_SECONDS` = 90 + 140 = 230 秒，再加
-`CALLER_TIMEOUT_MARGIN_SECONDS` 10 秒，即个人专题 following 与 `recall.answer` 的 240 秒。`json_mode=True` 但没有 `json_schema` 的调用不走 Claude。
+`ai_client.PERSONAL_CHAIN_TIMEOUT_SECONDS` = 90 + 170 = 260 秒，再加
+`CALLER_TIMEOUT_MARGIN_SECONDS` 10 秒，即个人专题 following 与 `recall.answer` 的 270 秒。`json_mode=True` 但没有 `json_schema` 的调用不走 Claude。
 
 | route | effort | Claude `max_tokens` | 输入上限（字符） | 每日次数 |
 |---|---|---|---|---|
@@ -221,7 +222,7 @@ Gemini 出现 `429` 或 `RESOURCE_EXHAUSTED` 时记录服务级 cooldown。冷�
 
 所有请求默认限制 4096 个输出 token。综合新闻选择限制为 3000 输出 token，视野拾遗与 following 选编默认 6000（十条推荐，含思考模型的余量）；探索阅读每期最多 40 条候选，每条 RSS 证据最多 600 字符，只进行一次模型选编，不再每小时打分或二次改写。综合新闻另外受 Discord 单次消息 embed 总字符预算约束。
 
-OpenAI-compatible provider 的超时覆盖整个候选模型池，而不是每个模型重新计时；HTTP 413 会直接终止该 provider 的模型轮询，因为相同 payload 不会因切换模型而缩小（同一次调用里不会再向 Groq 重发，直接进入智谱）。provider 总超时：Groq 20 秒、智谱 30 秒、OpenRouter 60 秒（免费 Nemotron 处理约 6–8k 输入＋3000 输出常超过 25 秒），加 Gemini offline 30 秒，免费链最坏 140 秒（`ai_client.FREE_CHAIN_TIMEOUT_SECONDS`，由各段超时相加），落在共享专题 180 秒总超时内；个人专题先试 Claude，总超时见 §4.2.1（240 秒）。
+OpenAI-compatible provider 的超时覆盖整个候选模型池，而不是每个模型重新计时；HTTP 413 会直接终止该 provider 的模型轮询，因为相同 payload 不会因切换模型而缩小（同一次调用里不会再向 Groq 重发，直接进入智谱）。provider 总超时：Groq 20 秒、智谱 30 秒、OpenRouter 60 秒（免费 Nemotron 处理约 6–8k 输入＋3000 输出常超过 25 秒），加 Gemini offline 60 秒（2026-12-18 由 30 秒放宽：作为最后兜底时 3000–6000 输出 token 的新闻选编多次在 30 秒处超时），免费链最坏 170 秒（`ai_client.FREE_CHAIN_TIMEOUT_SECONDS`，由各段超时相加），落在共享专题 180 秒总超时内；个人专题先试 Claude，总超时见 §4.2.1（270 秒）。
 
 Groq 免费档按模型限制每分钟输入 token（`qwen/qwen3.8-27b` 为 7000，跨请求累计；单次超过即 413，累计超过即 429）。`ai_client` 在进程内维护滚动 60 秒的输入 token 账（`claude_budget.estimate_input_tokens` 的保守估算，含 system，在发请求前记账，所有 Groq 调用共用）：窗口内已有请求且加上本次会超过 7000 时，本次直接跳过 Groq 进入智谱，不去拿注定的 413/429；窗口为空时单个请求总会尝试。账本只在本进程内，重启清零，不是 Groq 端精确计量。
 
@@ -276,9 +277,12 @@ TechCrunch 且互不去重，14 天里视野拾遗 130 条有 9 条与综合新�
 过滤是确定性正则：原文含电力关键词（含 grids/substations/transformers 复数）且明确出现所选
 国家名（US/United States/American、Canada/Canadian）或该国的州名／省名（行业媒体通常只写
 Texas、Ontario；Georgia 与国名同形不算，两字母邮政缩写不算），`country_quote` 同样可以是州／省名。
-来源是行业媒体组 `power`（Utility Dive、POWER Magazine、Power Engineering、Electrical Business，
-2026-11-22 试取均有带日期和摘要的条目）加综合与视野拾遗两组；此前只有大众媒体 RSS，14 天 12 期
-全部为空。没有合格条目的期次不发送任何消息。
+来源是行业媒体组 `power`（Utility Dive、Daily Energy Insider、Power Engineering、Electrical Business，
+2026-11-22 试取均有带日期和摘要的条目；POWER Magazine 自 2026-12 对机器人的 aiohttp 请求返回 403，
+2026-12-18 换成 Daily Energy Insider）加综合与视野拾遗两组；此前只有大众媒体 RSS，14 天 12 期
+全部为空。没有合格条目的期次不发送任何消息。电力条目的逐字引文、地区、阶段、新增事实、事件日期
+与同链接新进展检查不通过时只丢弃该条并记 warning，其余合格条目照常投递（2026-12-10～18 九期中
+六期因单条引文不合格整期作废）；id 无效或重复、核心字段缺失仍使整批无效。
 
 公开配置继续使用 `core.settings` / `JsonStore`，默认综合新闻08:45／15:30投递到
 `NEWS_CHANNEL_ID`，视野拾遗09:15／18:00投递到 `TEST_NEWS_CHANNEL_ID`；
@@ -328,7 +332,7 @@ General）分类；RSSHub 条目只存路由，访问密钥在采集时由运行
 仍依赖模型，不把 RSS 推荐等同完整事实核验或买家搜索。
 
 每份订阅独立加锁，定时运行互不等待；全新闻共享模型并发（默认2）、UTC日逻辑调用额度
-（默认24次）和输出token预留（默认72000）。单次输出token默认取专题的 `max_output_tokens`（综合与电力3000，视野拾遗与 following 6000），配置上限6000，总超时共享专题180秒、个人专题 following 240秒（`pipeline.SHARED_MODEL_TIMEOUT_SECONDS`／`PERSONAL_MODEL_TIMEOUT_SECONDS`），
+（默认24次）和输出token预留（默认72000）。单次输出token默认取专题的 `max_output_tokens`（综合与电力3000，视野拾遗与 following 6000），配置上限6000，总超时共享专题180秒、个人专题 following 270秒（`pipeline.SHARED_MODEL_TIMEOUT_SECONDS`／`PERSONAL_MODEL_TIMEOUT_SECONDS`），
 不把 provider 内部 fallback 计量冒充精确账单。没有候选不调用模型，空选稿不发送。
 
 空选稿软失败：候选 ≥ 10（`pipeline.MIN_CANDIDATES_FOR_EMPTY_RETRY`）时，模型返回格式正确但为空的
@@ -381,7 +385,7 @@ components v2 的 `LayoutView`（一个紫色 Container，每条 `TextDisplay` �
 反查，所以第二页上的反应同样能找到条目。不放宽的部分：`items` 必须是列表、条目必须是对象，核心字段
 （id、title、summary；电力另有 project、country、country_quote、stage、stage_quote、new_fact）缺失即
 整批无效；id 必须来自候选且不重复、链接只由程序按候选绑定、长度/中文/URL/Markdown 检查、电力
-逐字引文与阶段/地区依据、同链接“新进展：”要求都不变。
+逐字引文与阶段/地区依据、同链接“新进展：”要求都不变（电力专题这些检查不通过时丢弃单条，见上）。
 
 确定性事实核查（`core/news/factcheck.py`，免费、无模型调用；综合新闻、视野拾遗、following 三个专题的
 `factcheck()`，电力专题已有逐字引文校验故不接入）：三个提示词共用 `PERSON_NAME_RULE`——人物第一次出现
@@ -501,7 +505,7 @@ attribution 解析出的 `_provider`、`_model`，写入运行发送意图与投
   编号附链接。无命中不调作答模型；作答失败（`RecallError`）发送零模型兜底的命中列表。收藏
   条目没有 URL 时用收件箱 `origin` 或卡片消息补跳转链接。每次调用在 `usage` 表按本地日期计数。
   免费链额度为 `RECALL_LIMITS`（默认每天 40 次、28,000 输出 token），Claude 侧由 §4.2.1 约束。
-  规划外层超时 45 秒（超时即用确定性检索词）；作答外层超时 240 秒，容得下 Claude 超时后再走完
+  规划外层超时 45 秒（超时即用确定性检索词）；作答外层超时 270 秒，容得下 Claude 超时后再走完
   免费链（§4.2.1），连同规划仍远在 deferred interaction 的 15 分钟有效期内。
 - **每周回看**（`core/knowledge/review.py`，纯统计，不调模型）：周界为 `BOT_TIMEZONE` 的周一
   00:00（跨夏令时的那周为 167／169 小时）。读取反馈库 `stats(since, until=, by=, personal=)`、
