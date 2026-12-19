@@ -582,6 +582,25 @@ class BilibiliSummaryTests(unittest.IsolatedAsyncioTestCase):
         worker.assert_awaited_once_with("https://www.bilibili.com/video/BV1234567890")
         summarize.assert_not_awaited()
 
+    async def test_javascript_or_login_wall_is_skipped_without_calling_ai(self):
+        x_notice = ("<html><body><p>We\u2019ve detected that JavaScript is disabled in this browser. Please enable "
+                    "JavaScript or switch to a supported browser to continue using x.com. You can see a list of "
+                    "supported browsers in our Help Center.</p><p>Terms of Service Privacy Policy Cookie Policy "
+                    "Imprint Ads Info \u00a9 2026 X Corp.</p></body></html>")
+        article = ("<html><body><article><h1>Why we still ship JavaScript</h1>"
+                   + "".join(f"<p>Paragraph {i}: teams that require JavaScript for every page pay a cost "
+                             f"in speed and access, measured here on site number {i}.</p>" for i in range(30))
+                   + "</article></body></html>")
+        summarize = AsyncMock(return_value="摘要")
+        for html, expected in ((x_notice, False), (article, True)):
+            with self.subTest(expected=expected), patch.dict(
+                fetch_and_summarize.__globals__, {"fetch_public_html": AsyncMock(return_value=html)}
+            ), patch.object(fetch_and_summarize.__globals__["ai_client"], "ask_ai", summarize):
+                summarize.reset_mock()
+                success, _ = await fetch_and_summarize("https://example.com/post")
+            self.assertEqual(success, expected)
+            self.assertEqual(summarize.await_count, 1 if expected else 0)
+
     async def test_brief_route_uses_distinct_worker_and_compact_footer(self):
         curated = CuratedVideoSummary(
             markdown="# 标题：fixture\n\n## 一句话总结\n\n核心结论",

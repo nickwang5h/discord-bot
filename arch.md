@@ -48,7 +48,7 @@
 ├── cogs/
 │   ├── ask.py                 # /ask
 │   ├── help.py                # 动态 /help 命令目录
-│   ├── link_summary.py        # 自动链接总结与 /summary
+│   ├── link_summary.py        # 自动链接总结与 /summary（X 帖子走 core/x_posts.py 的 oEmbed）
 │   ├── ai_daily.py            # Hacker News / AI 日报
 │   ├── news.py                # 统一新闻交互／调度，综合新闻、视野拾遗、强电动态
 │   ├── feedback.py            # 推送反馈按钮、反应、曝光同步与 /feedback_stats
@@ -572,7 +572,7 @@ Wikipedia 请求从 WSL canonical `/root/.config/discord-bot/runtime.env` 或部
 - 总超时 20 秒，正文最大 2 MB；
 - 只接受 HTML/XHTML/plain text。
 
-随后 `trafilatura` 在线程中提取正文，最多向模型提供 20,000 字符。自动监听每位用户 60 秒一次，整个 Cog 最多并发两个总结任务；`/summary` 同样共享并发上限。
+随后 `trafilatura` 在线程中提取正文，最多向模型提供 20,000 字符。提取结果不足 50 字符，或在 1200 字符以内且只是“请启用 JavaScript”、登录墙、人机验证提示时，不调用模型、删除“正在抓取”提示静默结束（2026-12-18 前 x.com 的 293 字符 JavaScript 提示会被当正文总结）。X／Twitter 帖子链接（`x.com`、`twitter.com` 及 `mobile.`/`www.` 的 `/<user>/status/<id>`）不抓网页，改由 `core/x_posts.py` 调用 X 官方公开 oEmbed（`publish.x.com/oembed`，无需登录或凭据，固定主机、不跟随重定向、15 秒、256 KB）取作者、日期和正文，模型按“翻译＋1–3 要点”转述；oEmbed 不含图片、回复和串推，只有图片的帖子或读取失败时同样静默。自动监听每位用户 60 秒一次，整个 Cog 最多并发两个总结任务；`/summary` 同样共享并发上限。
 
 完整 B站 BV 链接与 YouTube 视频链接统一通过视频总结 sidecar 链路处理。Bot 先把输入收窄为
 canonical `https://www.bilibili.com/video/BV...` 或 `https://www.youtube.com/watch?v=...`（拒绝未知参数和无效分P），然后通过
