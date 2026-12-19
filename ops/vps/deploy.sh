@@ -189,21 +189,28 @@ trap - EXIT
 echo "Discord Bot composite release $release is running and Gateway-ready."
 docker compose --env-file "$deploy_env" -f "$compose_file" ps
 
-# Keep the newest release tags of each image for rollback; drop older tags and stale build
-# cache. Only these two repositories are touched, never a global prune. Failures do not
-# undo a release that is already running.
+# Keep the last releases this script deployed (both images of each) for rollback; drop other
+# release tags of these two repositories and stale build cache, never a global prune. Image
+# creation time cannot order releases: reproducible sidecar builds share one timestamp.
+# Removal waits until the history names enough releases. Failures do not undo the release.
+release_log="$runtime_dir/releases.log"
+if [[ $(tail -n 1 "$release_log" 2>/dev/null) != "$release" ]]; then
+    printf '%s\n' "$release" >>"$release_log"
+fi
+chmod 600 "$release_log"
 keep_releases=${DISCORD_BOT_KEEP_RELEASES:-5}
 if [[ $keep_releases =~ ^[1-9][0-9]?$ ]]; then
-    for repository in discord-bot discord-video-summary; do
-        # `docker image ls` lists newest first.
-        docker image ls "$repository" --format '{{.Tag}}' \
-            | grep -E '^[0-9a-f]{7,40}$' \
-            | grep -vx "$release" \
-            | tail -n +"$keep_releases" \
-            | while IFS= read -r old_tag; do
-                docker image rm "$repository:$old_tag" >/dev/null 2>&1 \
-                    && echo "Removed old image $repository:$old_tag" || true
-            done
-    done
+    mapfile -t kept < <(tac "$release_log" | grep -E '^[0-9a-f]{7,40}$' | awk '!seen[$0]++' | head -n "$keep_releases")
+    if (( ${#kept[@]} >= keep_releases )); then
+        for repository in discord-bot discord-video-summary; do
+            docker image ls "$repository" --format '{{.Tag}}' \
+                | grep -E '^[0-9a-f]{7,40}$' \
+                | grep -vxF -f <(printf '%s\n' "${kept[@]}") \
+                | while IFS= read -r old_tag; do
+                    docker image rm "$repository:$old_tag" >/dev/null 2>&1 \
+                        && echo "Removed old image $repository:$old_tag" || true
+                done || true  # grep finds nothing to remove: not a failed deploy
+        done
+    fi
     docker builder prune --force --filter until=168h >/dev/null 2>&1 || true
 fi
