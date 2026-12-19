@@ -28,9 +28,12 @@ GROQ_MODELS = [
     ModelSpec("openai/gpt-oss-120b", reasoning_effort="low"),
     ModelSpec("openai/gpt-oss-20b", reasoning_effort="low"),
 ]
+# docs.bigmodel.cn (2026-12-18): GLM-4.5-Flash was retired on 2026-01-30 and routes to
+# GLM-4.7-Flash, so it shared 4.7's overload (1305) and timed out on a one-line probe.
+# GLM-4-Flash-250414 is still free (128K context, 16K output) and answered JSON and text.
 ZHIPU_MODELS = [
     ModelSpec("glm-4.7-flash"),
-    ModelSpec("glm-4.5-flash"),
+    ModelSpec("glm-4-flash-250414"),
 ]
 # Verified against https://openrouter.ai/api/v1/models on 2026-12-18: ERNIE 5.5 Flash is no
 # longer free (HTTP 404 "use the paid slug"), so GLM-5.3 (free, response_format) replaces it.

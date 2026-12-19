@@ -107,7 +107,7 @@ Groq、智谱和 OpenRouter 都使用 OpenAI-compatible Chat Completions 协议�
         → openai/gpt-oss-20b
          ↓
   Zhipu: glm-4.7-flash
-          → glm-4.5-flash
+          → glm-4-flash-250414
          ↓
   OpenRouter 免费节点池
          ↓
@@ -162,10 +162,12 @@ OpenRouter 当前内置节点：
 
 模型目录在 2026-11-22 对照 OpenRouter 公开模型 API 更新：原首选 `nvidia/nemotron-3-super-120b-a12b:free`
 已下架，Nano 不再声明 `response_format`；2026-12-18 再次对照：`baidu/ernie-5.5-flash-preview:free` 不再免费（HTTP 404），
-由声明 `response_format` 的 `z-ai/glm-5.3:free` 替代（OpenRouter 免费 GLM 与智谱直连 GLM-4.x Flash 额度互不相干）；Groq（Qwen 3.8、GPT-OSS 120b/20b）与智谱（GLM-4.7/4.5 Flash）
-同日对照官方文档仍在列。`scripts/healthcheck.py --live` 会重新验证列表，避免长期依赖文档中的静态状态。OpenRouter 列表不含 Google 节点；JSON mode 会跳过不支持 `response_format` 的 Ultra 和 Nano。
+由声明 `response_format` 的 `z-ai/glm-5.3:free` 替代（OpenRouter 免费 GLM 与智谱直连 GLM-4.x Flash 额度互不相干）；Groq（Qwen 3.8、GPT-OSS 120b/20b）
+同日对照官方文档仍在列，免费档每个模型 10 RPM、100 RPD、8K TPM、200K TPD（代码按 7000 TPM 留余量）。智谱官方文档写明
+GLM-4.5-Flash 已于 2026-01-30 下线并自动路由到 GLM-4.7-Flash（与 4.7 同时报 1305 过载，探测时一句话也超时），
+故由仍免费的 `glm-4-flash-250414`（128K 上下文、16K 输出，JSON 与普通文本探测均通过）替代。`scripts/healthcheck.py --live` 会重新验证列表，避免长期依赖文档中的静态状态。OpenRouter 列表不含 Google 节点；JSON mode 会跳过不支持 `response_format` 的 Ultra 和 Nano。
 
-Qwen 3.6 在本项目中使用非思考模式，并要求 Groq 只返回最终答案；GPT-OSS 采用 low reasoning；智谱 GLM-4.7/4.5 Flash 都关闭 thinking。这些设置避免基础分类和摘要的推理过程占满 completion token 预算。Groq 已公告 `llama-3.3-70b-versatile` 将于 2026-08-16 下线，因此不再把它列为候选。OpenAI-compatible 接口若返回 `finish_reason=length`，会将该候选视为失败并切换到下一个模型，不会把不完整正文交给 Discord 或 JSON 解析器。
+Qwen 3.6 在本项目中使用非思考模式，并要求 Groq 只返回最终答案；GPT-OSS 采用 low reasoning；智谱 GLM-4.7 Flash 关闭 thinking（GLM-4-Flash 不是思考模型，同一参数不影响它）。这些设置避免基础分类和摘要的推理过程占满 completion token 预算。Groq 已公告 `llama-3.3-70b-versatile` 将于 2026-08-16 下线，因此不再把它列为候选。OpenAI-compatible 接口若返回 `finish_reason=length`，会将该候选视为失败并切换到下一个模型，不会把不完整正文交给 Discord 或 JSON 解析器。
 
 Gemini Search 和最后兜底固定使用稳定版 `gemini-3.6-flash`。该模型于 2026-07-21 GA；相较 3.5 Flash，官方定位是更强的复杂任务表现、更少的 token/轮次和更低价格。它不参与普通任务的首选链路。
 

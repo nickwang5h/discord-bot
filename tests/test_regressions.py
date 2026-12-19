@@ -100,7 +100,7 @@ class AIClientFallbackTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             [spec.model_id for spec in ai_client.ZHIPU_MODELS],
-            ["glm-4.7-flash", "glm-4.5-flash"],
+            ["glm-4.7-flash", "glm-4-flash-250414"],
         )
         self.assertEqual(
             [spec.model_id for spec in ai_client.OPENROUTER_MODELS],
