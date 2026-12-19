@@ -40,8 +40,8 @@ MAX_PAGES = 2
 MAX_PAGE_TEXT = 4000
 MAX_PAGE_ITEMS = 6
 # Outer cap on one selection call. Shared topics use the free chain only (worst case
-# ai_client.FREE_CHAIN_TIMEOUT_SECONDS, 140 s); personal topics may try Claude first and still
-# need the whole free chain after a Claude timeout (90 + 140 + 10 = 240 s).
+# ai_client.FREE_CHAIN_TIMEOUT_SECONDS, 170 s); personal topics may try Claude first and still
+# need the whole free chain after a Claude timeout (90 + 170 + 10 = 270 s).
 SHARED_MODEL_TIMEOUT_SECONDS = 180
 PERSONAL_MODEL_TIMEOUT_SECONDS = (
     ai_client.PERSONAL_CHAIN_TIMEOUT_SECONDS + ai_client.CALLER_TIMEOUT_MARGIN_SECONDS

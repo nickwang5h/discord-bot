@@ -217,10 +217,10 @@ class RecallAnswerTimeoutTests(TimeoutTestCase):
 
 class DerivedCapTests(unittest.TestCase):
     def test_caps_follow_from_the_stage_budgets(self):
-        self.assertEqual(ai_client.FREE_CHAIN_TIMEOUT_SECONDS, 140)
+        self.assertEqual(ai_client.FREE_CHAIN_TIMEOUT_SECONDS, 170)
         self.assertEqual(ai_client.PERSONAL_CHAIN_TIMEOUT_SECONDS, worst_personal_chain_seconds())
-        self.assertEqual(pipeline_module.PERSONAL_MODEL_TIMEOUT_SECONDS, 240)
-        self.assertEqual(recall_module.ANSWER_TIMEOUT_SECONDS, 240)
+        self.assertEqual(pipeline_module.PERSONAL_MODEL_TIMEOUT_SECONDS, 270)
+        self.assertEqual(recall_module.ANSWER_TIMEOUT_SECONDS, 270)
         self.assertEqual(recall_module.PLAN_TIMEOUT_SECONDS, 45)
         # Plan (45 s) and answer together stay far inside a deferred interaction's 15 minutes.
         self.assertLess(recall_module.PLAN_TIMEOUT_SECONDS + recall_module.ANSWER_TIMEOUT_SECONDS, 15 * 60)

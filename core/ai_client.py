@@ -32,11 +32,12 @@ ZHIPU_MODELS = [
     ModelSpec("glm-4.7-flash"),
     ModelSpec("glm-4.5-flash"),
 ]
-# Verified against https://openrouter.ai/api/v1/models on 2026-11-22: the former first node
-# nvidia/nemotron-3-super-120b-a12b:free is gone, and Nano no longer lists response_format.
+# Verified against https://openrouter.ai/api/v1/models on 2026-12-18: ERNIE 5.5 Flash is no
+# longer free (HTTP 404 "use the paid slug"), so GLM-5.3 (free, response_format) replaces it.
+# OpenRouter's free GLM pool is separate from Zhipu's own glm-4.x-flash quota.
 OPENROUTER_MODELS = [
     ModelSpec("nvidia/nemotron-3.5-super-vl:free"),
-    ModelSpec("baidu/ernie-5.5-flash-preview:free"),
+    ModelSpec("z-ai/glm-5.3:free"),
     ModelSpec("nvidia/nemotron-3-ultra-550b-a55b:free", supports_json=False),
     ModelSpec("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", supports_json=False),
 ]
@@ -45,8 +46,10 @@ OPENROUTER_MODELS = [
 GROQ_TIMEOUT_SECONDS = 20
 ZHIPU_TIMEOUT_SECONDS = 30
 OPENROUTER_TIMEOUT_SECONDS = 60
-GEMINI_TIMEOUT_SECONDS = 30
-# Free chain worst case without search: every provider uses its whole budget (140 s).
+# 30 s cut off 3000–6000-token news outputs as the last fallback (2026-12-14..18); 60 s keeps
+# the whole free chain (170 s) inside the shared news cap of 180 s.
+GEMINI_TIMEOUT_SECONDS = 60
+# Free chain worst case without search: every provider uses its whole budget (170 s).
 FREE_CHAIN_TIMEOUT_SECONDS = (
     GROQ_TIMEOUT_SECONDS + ZHIPU_TIMEOUT_SECONDS + OPENROUTER_TIMEOUT_SECONDS + GEMINI_TIMEOUT_SECONDS
 )
@@ -60,7 +63,7 @@ _groq_input_window: deque[tuple[float, int]] = deque()
 CLAUDE_MODEL = "claude-opus-5-5"
 CLAUDE_TIMEOUT_SECONDS = 90.0
 CLAUDE_DEFAULT_COOLDOWN_SECONDS = 60.0
-# A personal route tries Claude, then the whole free chain in the same call: 90 + 140 = 230 s.
+# A personal route tries Claude, then the whole free chain in the same call: 90 + 170 = 260 s.
 PERSONAL_CHAIN_TIMEOUT_SECONDS = CLAUDE_TIMEOUT_SECONDS + FREE_CHAIN_TIMEOUT_SECONDS
 # A caller's outer cap adds this to the chain it waits for (time between and around requests).
 CALLER_TIMEOUT_MARGIN_SECONDS = 10
